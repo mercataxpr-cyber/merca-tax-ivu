@@ -120,7 +120,7 @@
 
   function due(){try{return MercaTaxTaxUi.duePresentation({reportingPeriod:state.selectedMonth,currentDate:new Date()});}catch(_){return{ready:false,effectiveDate:null,text:'Fecha contributiva no disponible; calendario certificado requerido.'};}}
   function emptyBusinessCard(){
-    return `<div class="vxCard vxEmptyBusiness"><div class="vxTitle"><div class="vxTitleIcon">${svg('store')}</div><div><h2>Crea tu negocio</h2><p>Agrega tu negocio para gestionar ventas, separar el IVU y ver tus reportes.</p></div></div><button class="vxPrimary" onclick="showDialog('negocio')">＋ Crear mi negocio</button></div>`;
+    return `<div class="vxCard vxEmptyBusiness"><div class="vxTitle"><div class="vxTitleIcon">${svg('store')}</div><div><h2>Mi negocio</h2><p>Crea tu negocio para gestionar ventas, separar el IVU y ver tus reportes.</p></div></div><button class="vxPrimary" onclick="showDialog('negocio')">＋ Crear mi negocio</button></div>`;
   }
   function home(){
     const h=$('vx-home'); if(!h)return;

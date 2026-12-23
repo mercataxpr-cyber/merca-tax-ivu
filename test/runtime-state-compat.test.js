@@ -41,3 +41,29 @@ test('malformed JSON is left untouched for app.js safe parser', () => {
   const initial = '{not-json';
   assert.equal(runCompat(initial), initial);
 });
+
+const example = {id:'biz_example',name:'MercaTax PR',muni:'San Juan',gmail:'',merchantNo:'',ein:'',phone:'',email:'',address:''};
+const oldState = {selectedMonth:'2026-12',currentBusinessId:example.id,businesses:[example],sales:[]};
+
+test('old empty example becomes an unconfigured business, once', () => {
+  const saved = JSON.parse(runCompat(JSON.stringify(oldState)));
+  assert.deepEqual(saved.businesses, []);
+  assert.equal(saved.currentBusinessId, null);
+  assert.equal(saved.businessSetupReviewed, true);
+  const intentional = {...oldState,businessSetupReviewed:true};
+  assert.equal(runCompat(JSON.stringify(intentional)), JSON.stringify(intentional));
+});
+
+test('migration retains sales, changed business details and additional businesses', () => {
+  for (const original of [
+    {...oldState,sales:[{businessId:example.id,amount:20}]},
+    {...oldState,businesses:[{...example,email:'owner@example.com'}]},
+    {...oldState,businesses:[{...example,name:'Mi negocio'}]},
+    {...oldState,businesses:[example,{...example,id:'biz_other',name:'Otro'}]},
+  ]) {
+    const saved = JSON.parse(runCompat(JSON.stringify(original)));
+    assert.deepEqual(saved.businesses,original.businesses);
+    assert.deepEqual(saved.sales,original.sales);
+    assert.equal(saved.currentBusinessId,original.currentBusinessId);
+  }
+});
