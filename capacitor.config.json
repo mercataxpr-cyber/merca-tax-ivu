@@ -18,7 +18,8 @@
       "launchPolicy": "apply-staged",
       "resumePolicy": "shadow",
       "runtimePolicy": "apply-staged",
-      "previewLinks": false
+      "previewLinks": false,
+      "appId": "70c5b2a8-e4c3-4b7f-842c-33892e9e61eb"
     }
   }
 }
