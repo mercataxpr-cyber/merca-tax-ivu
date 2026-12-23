@@ -138,7 +138,7 @@ function loaderPaths(source) {
   return [...source.matchAll(/\bload\('([^']+)'/g)].map((match) => `/${match[1]}`);
 }
 
-async function loadServedRuntime(base) {
+async function loadServedRuntime(base, initialState) {
   const htmlResponse = await rawGet(base, '/');
   assert.equal(htmlResponse.status, 200);
   const html = htmlResponse.body;
@@ -165,6 +165,7 @@ async function loadServedRuntime(base) {
   ]);
 
   const browser = fakeBrowser();
+  if (initialState) browser.localStorage.setItem('mt_ai_state', JSON.stringify(initialState));
   let certifiedReminderSource = null;
   for (const scriptPath of paths) {
     const response = await rawGet(base, scriptPath);
@@ -406,4 +407,18 @@ test('complete served loader preserves certified April 2026 reminder after mobil
   assert.match(notifications[0].body, /1 día|1 días/i);
   assert.match(notifications[0].body, /2026-05-29/);
   assert.doesNotMatch(notifications[0].body, /\[object Object\]|día 20|20 -/i);
+}));
+
+
+test('actual runtime offers Mi negocio for the inherited empty example', async () => withServer(async (base) => {
+  const initial = {selectedMonth:'2026-12', currentBusinessId:'biz_old', sales:[], businesses:[{id:'biz_old',name:'MercaTax PR',muni:'San Juan',gmail:'',merchantNo:'',ein:'',phone:'',email:'',address:''}]};
+  const {context,element,localStorage} = await loadServedRuntime(base,initial);
+  assert.match(element('vx-home').innerHTML, /Mi negocio/);
+  assert.doesNotMatch(element('vx-home').innerHTML, /MercaTax PR|NEGOCIO ACTIVO/);
+  assert.deepEqual(JSON.parse(localStorage.getItem('mt_ai_state')).businesses, []);
+  element('bizInput').value='Mi comercio';
+  element('bizMuniInput').value='Carolina';
+  context.saveBusiness();
+  assert.match(element('vx-home').innerHTML, /Mi comercio/);
+  assert.equal(JSON.parse(localStorage.getItem('mt_ai_state')).businesses.length,1);
 }));
