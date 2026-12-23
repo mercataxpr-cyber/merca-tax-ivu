@@ -5,7 +5,7 @@ const WA='17873566336';
 const PIN='1234';
 const municipalities=["San Juan","Bayamón","Carolina","Caguas","Ponce","Mayagüez","Guaynabo","Arecibo","Toa Baja","Cataño","Humacao","Aguadilla","Fajardo","Isabela","Rincón","Dorado","Manatí","Vega Baja","Vega Alta","Trujillo Alto","Gurabo","Cayey","Cidra","Coamo","Barceloneta","Aguada","Añasco","Cabo Rojo","Camuy","Canóvanas","Hatillo","Juana Díaz","Juncos","Lajas","Lares","Las Piedras","Luquillo","Naranjito","Peñuelas","Quebradillas","Río Grande","Sabana Grande","Salinas","San Germán","San Lorenzo","San Sebastián","Santa Isabel","Toa Alta","Yabucoa","Yauco"].sort();
 function defaultState(){
-  return {selectedMonth:new Date().toISOString().slice(0,7), currentBusinessId:null, businesses:[], sales:[]};
+  return {selectedMonth:new Date().toISOString().slice(0,7), currentBusinessId:null, businesses:[], sales:[], businessSetupReviewed:true};
 }
 let state=MercaTaxDomain.safeParseStoredState(localStorage.getItem('mt_ai_state'))||defaultState();
 function migrate(){
@@ -29,7 +29,7 @@ function migrate(){
 }
 function money(n){return '$'+Number(n||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}
 function monthName(key){const [y,m]=key.split('-');return new Date(Number(y),Number(m)-1,1).toLocaleDateString('es-PR',{month:'long',year:'numeric'})}
-function save(){localStorage.setItem('mt_ai_state',JSON.stringify(state))}
+function save(){state.businessSetupReviewed=true;localStorage.setItem('mt_ai_state',JSON.stringify(state))}
 function toast(t){let el=document.getElementById('toast');el.textContent=t;el.style.display='block';setTimeout(()=>el.style.display='none',2300)}
 function currentBiz(){return state.businesses.find(b=>b.id===state.currentBusinessId)||state.businesses[0]}
 
