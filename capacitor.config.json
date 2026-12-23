@@ -10,6 +10,15 @@
       "launchShowDuration": 1200,
       "launchAutoHide": true,
       "backgroundColor": "#111418"
+    },
+    "OtaKit": {
+      "channel": "production",
+      "runtimeVersion": "1.0.2",
+      "appReadyTimeout": 10000,
+      "launchPolicy": "apply-staged",
+      "resumePolicy": "shadow",
+      "runtimePolicy": "apply-staged",
+      "previewLinks": false
     }
   }
 }

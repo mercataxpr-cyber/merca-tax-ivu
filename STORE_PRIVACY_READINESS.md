@@ -59,3 +59,12 @@ Base the answers on the exact Android AAB/APK and network behavior. Local-only b
 5. Test network traffic for unexpected transmission of business/sales data.
 6. Reconcile App Store App Privacy and Google Play Data Safety with the exact final artifacts.
 7. Any new ads, account system, cloud sync, analytics, crash reporting or external SDK requires privacy recertification before release.
+
+## OTA — MercaTax IVU PR (Android 1.0.2 / iOS 1.0 build 2)
+
+- Use a dedicated OtaKit app ID; never reuse UpPaidPR's identifier, channel credentials or bundle.
+- Native OtaKit 3.4.0 uses signed manifests, HTTPS, staging and a healthy-boot handshake. Do not activate while the app is in use. Preserve unchanged app/bundle identifiers, local storage origin and business/sales schema.
+- OTA service receives technical event data (platform, action, release/bundle/runtime/native versions, timestamps, random event and attempt identifiers, lifecycle, error details). No business records, fiscal data, user-entered emails or telephone numbers are included by this integration. Review actual network traffic, SDK policy and retention before submitting store forms; at minimum evaluate app diagnostics/technical telemetry as app functionality. No advertising or cross-app tracking.
+- iOS App Privacy manifest declares diagnostics and OTA-required disk space (E174.1) and boot timer (35F9.1) reasons in addition to previous reasons. App Store Connect and Play Data Safety declarations must be reconciled against the exact signed artifacts and updated public policy.
+- Use OTA only for permitted compatible web-layer maintenance, e.g. copy, visual assets and cosmetic fixes. Native changes, permission changes and functionality changes requiring store review go through new signed native builds. Apple guideline 2.5.2 applies.
+- No live OTA publication without explicit approval. Build AAB and IPA from the same reviewed source. Before publishing, check OTA trial/rollback and local data preservation on a real device.
