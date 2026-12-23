@@ -8,6 +8,15 @@ on:
         description: Certified main SHA to package
         required: true
         type: string
+      platform:
+        description: Native platform to package without uploading to stores
+        required: true
+        type: choice
+        default: both
+        options:
+          - both
+          - android
+          - ios
 
 permissions:
   contents: read
@@ -22,6 +31,7 @@ jobs:
     timeout-minutes: 60
     env:
       CERTIFIED_SHA: ${{ inputs.certified_sha }}
+      BUILD_TARGET: ${{ inputs.platform }}
     steps:
       - name: Checkout exact certified candidate
         uses: actions/checkout@v4
@@ -52,7 +62,11 @@ jobs:
         run: |
           set -euo pipefail
           missing=0
-          for name in             ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD             APPLE_CERTIFICATE_P12_BASE64 APPLE_CERTIFICATE_PASSWORD APPLE_PROVISIONING_PROFILE_BASE64 APPLE_TEAM_ID
+          case "$BUILD_TARGET" in both|android|ios) ;; *) exit 1 ;; esac
+          required=()
+          if [ "$BUILD_TARGET" != ios ]; then required+=(ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD); fi
+          if [ "$BUILD_TARGET" != android ]; then required+=(APPLE_CERTIFICATE_P12_BASE64 APPLE_CERTIFICATE_PASSWORD APPLE_PROVISIONING_PROFILE_BASE64 APPLE_TEAM_ID); fi
+          for name in "${required[@]}"
           do
             if [ -z "${!name:-}" ]; then
               echo "::error::Missing required GitHub Actions secret: $name"
@@ -86,6 +100,7 @@ jobs:
           npm run mobile:tax-parity
 
       - name: Prepare Android upload signing
+        if: ${{ inputs.platform != 'ios' }}
         shell: bash
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -96,6 +111,7 @@ jobs:
           chmod 600 /tmp/mercatax-upload.jks
 
       - name: Build signed Google Play AAB
+        if: ${{ inputs.platform != 'ios' }}
         shell: bash
         env:
           ANDROID_KEYSTORE_PATH: /tmp/mercatax-upload.jks
@@ -114,6 +130,7 @@ jobs:
           echo "ANDROID_SIGNED_AAB=PASS"
 
       - name: Prepare Apple distribution signing
+        if: ${{ inputs.platform != 'android' }}
         shell: bash
         env:
           APPLE_CERTIFICATE_P12_BASE64: ${{ secrets.APPLE_CERTIFICATE_P12_BASE64 }}
@@ -142,6 +159,7 @@ jobs:
           echo "APPLE_SIGNING_MATERIAL=PASS"
 
       - name: Archive signed iOS Release
+        if: ${{ inputs.platform != 'android' }}
         shell: bash
         env:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
@@ -157,6 +175,7 @@ jobs:
           echo "IOS_SIGNED_ARCHIVE=PASS"
 
       - name: Export App Store Connect IPA
+        if: ${{ inputs.platform != 'android' }}
         shell: bash
         env:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
@@ -199,13 +218,18 @@ jobs:
           set -euo pipefail
           AAB="android/app/build/outputs/bundle/release/app-release.aab"
           IPA="/tmp/MercaTax-IVU-PR-1.0.0.ipa"
-          test -f "$AAB"
-          test -f "$IPA"
-          echo "ANDROID_AAB_SHA256=$(shasum -a 256 "$AAB" | awk '{print $1}')"
-          echo "IOS_IPA_SHA256=$(shasum -a 256 "$IPA" | awk '{print $1}')"
+          if [ "$BUILD_TARGET" != ios ]; then
+            test -f "$AAB"
+            echo "ANDROID_AAB_SHA256=$(shasum -a 256 "$AAB" | awk '{print $1}')"
+          fi
+          if [ "$BUILD_TARGET" != android ]; then
+            test -f "$IPA"
+            echo "IOS_IPA_SHA256=$(shasum -a 256 "$IPA" | awk '{print $1}')"
+          fi
           echo "KORA_UPLOAD_READY=PASS"
 
       - name: Upload Google Play artifact
+        if: ${{ inputs.platform != 'ios' }}
         uses: actions/upload-artifact@v4
         with:
           name: mercatax-google-play-${{ env.CERTIFIED_SHA }}
@@ -213,6 +237,7 @@ jobs:
           if-no-files-found: error
 
       - name: Upload App Store artifact
+        if: ${{ inputs.platform != 'android' }}
         uses: actions/upload-artifact@v4
         with:
           name: mercatax-app-store-${{ env.CERTIFIED_SHA }}
