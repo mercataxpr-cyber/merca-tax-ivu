@@ -15,10 +15,13 @@ test('vNext UI is loaded after the existing mobile UI bridge', () => {
   assert.ok(build.indexOf('src/mobile-r1-ui.js') < build.indexOf('src/mobile-vnext-ui.js'));
 });
 
-test('bottom navigation is the approved five-destination model', () => {
+test('bottom navigation keeps five destinations plus the overflow menu', () => {
   const nav = ui.match(/const navItems = \[[^;]+;/)?.[0] || '';
   for (const label of ['Inicio', 'Registrar', 'Historial', 'Reportes', 'Calcula']) assert.match(nav, new RegExp(label));
   assert.doesNotMatch(nav, /Configuración|Ajustes|Menú/);
+  assert.match(ui, /class="navItem vxNav vxNavMenu" onclick="vxToggleMenu\(\)"/);
+  assert.match(ui, /doc.querySelector\('.top \.dots'\)/);
+  assert.match(ui, /old.outerHTML='<button type="button" class="iconBtn headerWhatsApp" onclick="radicarPlanillaWhatsApp\(\)"/);
 });
 
 test('calculator reuses domain operations and does not duplicate 11.5 arithmetic', () => {
