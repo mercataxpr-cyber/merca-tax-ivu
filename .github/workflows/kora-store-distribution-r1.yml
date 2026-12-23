@@ -125,7 +125,8 @@ jobs:
           ./gradlew clean bundleRelease --no-daemon
           AAB="app/build/outputs/bundle/release/app-release.aab"
           test -f "$AAB"
-          jarsigner -verify -strict -verbose "$AAB" >/tmp/aab-signature.txt
+          # Android upload certificates are normally self-signed. Verify against the exact existing upload keystore/alias, not the JDK public CA trust store.
+          jarsigner -verify -strict -verbose -keystore "$ANDROID_KEYSTORE_PATH" -storepass:env ANDROID_KEYSTORE_PASSWORD "$AAB" "$ANDROID_KEY_ALIAS" >/tmp/aab-signature.txt || { tail -35 /tmp/aab-signature.txt; exit 1; }
           grep -q "jar verified" /tmp/aab-signature.txt
           echo "ANDROID_SIGNED_AAB=PASS"
 
