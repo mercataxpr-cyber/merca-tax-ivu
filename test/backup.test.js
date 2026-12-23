@@ -21,3 +21,10 @@ test('backup v1 restaura negocios, ventas y relaciones', () => {
   assert.equal(restored.businesses[0].ein, '');
   assert.equal(domain.validateStateShape(restored), true);
 });
+
+test('estado inicial sin negocio admite backup vacío pero nunca ventas huérfanas', () => {
+  const empty = { selectedMonth: '2026-12', currentBusinessId: null, businesses: [], sales: [] };
+  assert.equal(domain.validateStateShape(empty), true);
+  assert.deepEqual(domain.parseBackupJson(JSON.stringify(domain.createBackupPayload(empty))), empty);
+  assert.throws(() => domain.validateStateShape({ ...empty, sales: sampleState().sales }));
+});

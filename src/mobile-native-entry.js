@@ -7,6 +7,7 @@ import { Network } from '@capacitor/network';
 import { Preferences } from '@capacitor/preferences';
 import { Share } from '@capacitor/share';
 import { SplashScreen } from '@capacitor/splash-screen';
+import { OtaKit } from '@otakit/capacitor-updater';
 
 const DB_NAME = 'mercatax-ivu-r1';
 const STORE_NAME = 'records';
@@ -274,6 +275,12 @@ async function installNativeOverrides() {
   if (typeof window.updateNotificationButton === 'function') window.updateNotificationButton();
   try { await SplashScreen.hide(); } catch (_) {}
   window.dispatchEvent(new CustomEvent('mercatax:native-ready', { detail: { platform: bridge.platform } }));
+
+  // Only acknowledge a healthy OTA after both the native bridge and rendered shell are ready.
+  // On failure the native updater times out and restores the last healthy bundle.
+  if (document.documentElement.classList.contains('mercatax-vnext-ready')) {
+    await OtaKit.notifyAppReady();
+  }
 }
 
 window.addEventListener('load', () => {

@@ -223,8 +223,8 @@
 
   function validateStateShape(state) {
     if (!isPlainObject(state)) throw new DomainValidationError('Estado inválido', 'INVALID_STATE');
-    if (!Array.isArray(state.businesses) || state.businesses.length === 0) {
-      throw new DomainValidationError('Debe existir al menos un negocio', 'INVALID_BUSINESSES');
+    if (!Array.isArray(state.businesses)) {
+      throw new DomainValidationError('Negocios inválidos', 'INVALID_BUSINESSES');
     }
     if (!Array.isArray(state.sales)) throw new DomainValidationError('Ventas inválidas', 'INVALID_SALES');
     assertMonth(state.selectedMonth);
@@ -233,6 +233,7 @@
     assertUniqueIds(state.sales, 'Ventas');
 
     const businessIds = new Set(state.businesses.map((business) => business.id));
+    if (state.businesses.length === 0 && state.currentBusinessId === null && state.sales.length === 0) return true;
     if (!businessIds.has(state.currentBusinessId)) {
       throw new DomainValidationError('Negocio activo inexistente', 'INVALID_CURRENT_BUSINESS');
     }

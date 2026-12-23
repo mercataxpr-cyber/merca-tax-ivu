@@ -171,6 +171,7 @@
 
   const baseShowDialog = window.showDialog;
   window.showDialog = function showDialogMobile(type) {
+    if (type === 'gmail' && !currentBiz()) return baseShowDialog('negocio');
     baseShowDialog(type);
     if (type === 'instrucciones') {
       el('modalBody').innerHTML = '<p>1. Registre el monto vendido <b>con IVU incluido</b>.</p><p>2. La app desglosa automáticamente la venta sin IVU y los componentes estatal y municipal según el perfil tributario seleccionado.</p><p>3. Use el reporte mensual para separar el IVU y consulte la fecha efectiva certificada del calendario contributivo.</p><p>Las acciones destructivas siempre solicitan una confirmación explícita antes de borrar datos.</p>';

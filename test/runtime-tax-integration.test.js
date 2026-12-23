@@ -42,6 +42,8 @@ function fakeBrowser() {
         textContent: '',
         innerHTML: '',
         disabled: false,
+        setAttribute() {},
+        removeAttribute() {},
         style: {},
         dataset: {},
         options: [],
@@ -60,9 +62,10 @@ function fakeBrowser() {
     currentScript: null,
     head: { appendChild() {} },
     body: element('body'),
+    documentElement: element('html'),
     getElementById: element,
     querySelectorAll() { return []; },
-    querySelector() { return null; },
+    querySelector(selector) { return selector === '.content' || selector === '.bottomNavBar' || selector === '.vxNavMenu' ? element(selector) : null; },
     createElement(tag) { return element(`created-${tag}-${elements.size}`); },
     addEventListener() {},
   };
@@ -244,6 +247,28 @@ test('protected HTTP aliases cannot bypass runtime tax transforms', async () => 
 test('served entrypoint executes certified profile pipeline for GENERAL_11_5, SPECIAL_4 and ZERO', async () => withServer(async (base) => {
   const { context, element, localStorage } = await loadServedRuntime(base);
   assert.equal(element('muni').options.length, 78);
+  const initial = JSON.parse(localStorage.getItem('mt_ai_state'));
+  assert.deepEqual(initial.businesses, []);
+  assert.equal(initial.currentBusinessId, null);
+  assert.match(element('vx-home').innerHTML, /Crea tu negocio/);
+  assert.doesNotMatch(element('vx-home').innerHTML, /MercaTax PR|NEGOCIO ACTIVO/);
+  assert.match(element('vx-register').innerHTML, /Crear mi negocio/);
+  assert.match(element('.bottomNavBar').innerHTML, /Más opciones/);
+  element('date').value = '2026-04-10';
+  element('amount').value = '111.50';
+  element('taxProfile').value = 'GENERAL_11_5';
+  context.addSale();
+  assert.deepEqual(JSON.parse(localStorage.getItem('mt_ai_state')).sales, []);
+  element('bizInput').value = 'Mi negocio de prueba';
+  element('bizMuniInput').value = 'San Juan';
+  context.saveBusiness();
+  const created = JSON.parse(localStorage.getItem('mt_ai_state'));
+  assert.equal(created.businesses.length, 1);
+  assert.equal(created.businesses[0].name, 'Mi negocio de prueba');
+  assert.equal(created.currentBusinessId, created.businesses[0].id);
+  assert.match(element('vx-home').innerHTML, /Mi negocio de prueba/);
+  assert.match(element('vx-register').innerHTML, /Registrar Nueva Venta/);
+
 
   const cases = [
     ['GENERAL_11_5', '111.50', 10.5, 1, 11.5],
@@ -352,6 +377,9 @@ test('served runtime uses certified effectiveDate for period, weekend, nonWorkin
 test('complete served loader preserves certified April 2026 reminder after mobile UI', async () => withServer(async (base) => {
   const { context, element, notifications, paths } = await loadServedRuntime(base);
   assert.equal(paths.at(-1), '/src/mobile-vnext-ui.js');
+  element('bizInput').value = 'Negocio de prueba';
+  element('bizMuniInput').value = 'San Juan';
+  context.saveBusiness();
 
   element('date').value = '2026-04-10';
   element('amount').value = '111.50';

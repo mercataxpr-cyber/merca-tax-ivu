@@ -14,14 +14,20 @@ requireGate(config.appId === 'com.mercatax.ivupr', 'Capacitor appId mismatch');
 requireGate(config.appName === 'MercaTax IVU PR', 'Capacitor appName mismatch');
 requireGate(config.webDir === 'www', 'Capacitor webDir must be local www');
 requireGate(!config.server?.url, 'Remote server.url is prohibited');
+const ota = config.plugins?.OtaKit;
+requireGate(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(ota?.appId || ''), 'Set the dedicated MercaTax IVU PR OtaKit appId before native distribution');
+requireGate(ota.appId !== 'e1cbdd55-89ff-4a94-ab0f-14471f9a22b2', 'Never use the UpPaidPR OtaKit app ID');
+requireGate(ota.runtimeVersion === '1.0.2' && ota.channel === 'production' && ota.launchPolicy === 'apply-staged' && ota.resumePolicy === 'shadow' && ota.runtimePolicy === 'apply-staged', 'OTA compatibility or safe launch policy mismatch');
+requireGate(pkg.dependencies?.['@otakit/capacitor-updater'] === '3.4.0', 'OTA plugin version mismatch');
+requireGate(bridge.includes('OtaKit.notifyAppReady()') && bridge.includes('mercatax-vnext-ready'), 'OTA healthy boot handshake missing');
 requireGate(existsSync('android/app/src/main/AndroidManifest.xml'), 'Android project missing');
 requireGate(existsSync('ios/App/App/Info.plist'), 'iOS project missing');
 requireGate(/applicationId\s*(?:=\s*)?["']com\.mercatax\.ivupr["']/.test(androidGradle), 'Android applicationId mismatch');
-requireGate(/versionCode\s*(?:=\s*)?2\b/.test(androidGradle), 'Android versionCode must be 2');
-requireGate(/versionName\s*(?:=\s*)?["']1\.0\.1["']/.test(androidGradle), 'Android versionName must be 1.0.1');
+requireGate(/versionCode\s*(?:=\s*)?3\b/.test(androidGradle), 'Android versionCode must be 3');
+requireGate(/versionName\s*(?:=\s*)?["']1\.0\.2["']/.test(androidGradle), 'Android versionName must be 1.0.2');
 requireGate(/PRODUCT_BUNDLE_IDENTIFIER = com\.mercatax\.ivupr;/.test(iosProject), 'iOS bundle identifier mismatch');
 requireGate(/MARKETING_VERSION = 1\.0\.0;/.test(iosProject), 'iOS marketing version must be 1.0.0');
-requireGate(/CURRENT_PROJECT_VERSION = 1;/.test(iosProject), 'iOS build number must be 1');
+requireGate(/CURRENT_PROJECT_VERSION = 2;/.test(iosProject), 'iOS build number must be 2');
 
 for (const name of [
   '@capacitor/core',
