@@ -153,8 +153,10 @@ jobs:
           security cms -D -i /tmp/mercatax.mobileprovision > /tmp/profile.plist
           PROFILE_UUID=$(/usr/libexec/PlistBuddy -c 'Print :UUID' /tmp/profile.plist)
           PROFILE_NAME=$(/usr/libexec/PlistBuddy -c 'Print :Name' /tmp/profile.plist)
-          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
-          cp /tmp/mercatax.mobileprovision "$HOME/Library/MobileDevice/Provisioning Profiles/$PROFILE_UUID.mobileprovision"
+          for profile_dir in "$HOME/Library/MobileDevice/Provisioning Profiles" "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"; do
+            mkdir -p "$profile_dir"
+            cp /tmp/mercatax.mobileprovision "$profile_dir/$PROFILE_UUID.mobileprovision"
+          done
           echo "PROFILE_UUID=$PROFILE_UUID" >> "$GITHUB_ENV"
           echo "PROFILE_NAME=$PROFILE_NAME" >> "$GITHUB_ENV"
           echo "APPLE_SIGNING_MATERIAL=PASS"
@@ -167,7 +169,29 @@ jobs:
         run: |
           set -euo pipefail
           rm -rf /tmp/MercaTaxIVUPR.xcarchive
-          xcodebuild             -project ios/App/App.xcodeproj             -scheme App             -configuration Release             -destination 'generic/platform=iOS'             -archivePath /tmp/MercaTaxIVUPR.xcarchive             DEVELOPMENT_TEAM="$APPLE_TEAM_ID"             CODE_SIGN_STYLE=Manual             CODE_SIGN_IDENTITY="Apple Distribution"             PROVISIONING_PROFILE_SPECIFIER="$PROFILE_NAME"             archive
+          # Set manual signing on App's Release target only. SwiftPM resource
+          # bundle targets (e.g. ZIPFoundation) cannot use provisioning profiles.
+          project=ios/App/App.xcodeproj/project.pbxproj
+          cp "$project" /tmp/mercatax-original.pbxproj
+          trap 'cp /tmp/mercatax-original.pbxproj "$project"' EXIT
+          python3 - "$project" <<'PYTHON'
+          import pathlib, re, sys
+          project = pathlib.Path(sys.argv[1])
+          text = project.read_text()
+          pattern = r'(504EC3181FED79650016851F /\* Release \*/ = \{.*?CODE_SIGN_STYLE = )Automatic;(.*?PRODUCT_BUNDLE_IDENTIFIER = com\.mercatax\.ivupr;)'
+          matches = list(re.finditer(pattern, text, re.S))
+          if len(matches) != 1:
+              raise SystemExit("Expected exactly one App Release configuration")
+          match = matches[0]
+          signing = (
+              'Manual;\n'
+              '\t\t\t\tCODE_SIGN_IDENTITY = "Apple Distribution";\n'
+              '\t\t\t\tDEVELOPMENT_TEAM = "$(IVU_SIGNING_TEAM)";\n'
+              '\t\t\t\tPROVISIONING_PROFILE_SPECIFIER = "$(IVU_SIGNING_PROFILE)";'
+          )
+          project.write_text(text[:match.start()] + match.group(1) + signing + match.group(2) + text[match.end():])
+          PYTHON
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' -archivePath /tmp/MercaTaxIVUPR.xcarchive IVU_SIGNING_TEAM="$APPLE_TEAM_ID" IVU_SIGNING_PROFILE="$PROFILE_NAME" archive
           APP="/tmp/MercaTaxIVUPR.xcarchive/Products/Applications/App.app"
           test -d "$APP"
           codesign --verify --deep --strict "$APP"
