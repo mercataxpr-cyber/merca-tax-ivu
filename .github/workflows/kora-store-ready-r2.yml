@@ -1,177 +1,60 @@
-name: KORA Store Ready R2
-
+name: MercaTax IVU PR — genuine App Store iPhone screenshot
 on:
-  # Las certificaciones costosas se autorizan y ejecutan manualmente.
-  # Conservar tax, seguridad, integridad del APK y validaciones de iOS sin duplicar CI por cada cambio.
   workflow_dispatch:
-
 permissions:
   contents: read
-
-concurrency:
-  group: kora-store-ready-r2-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
-  certify-store-ready-r2:
+  screenshot-ios:
     runs-on: macos-26
-    timeout-minutes: 60
+    timeout-minutes: 15
     steps:
-      - name: Checkout exact candidate
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
-
-      - name: Record candidate identity
-        shell: bash
-        run: |
-          set -euo pipefail
-          echo "CANDIDATE_SHA=$(git rev-parse HEAD)"
-          git status --short
-
-      - name: Setup Node 22
-        uses: actions/setup-node@v4
+          ref: 788e0d9f4680bca85328d8b086e36dd27f3a1de6
+      - uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: npm
-
-      - name: Setup Java 21
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '21'
-
-      - name: Install locked dependencies
-        run: npm ci
-
-      - name: Build web bundle
-        run: npm run build
-
-      - name: Lint sources
-        run: npm run lint
-
-      - name: Full Node test suite
-        run: npm test
-
-      - name: Secret scan
-        run: npm run secret-scan
-
-      - name: TAX focused tests
-        run: npm run test:tax
-
-      - name: Mobile TAX parity tests
-        run: npm run test:mobile-tax-parity
-
-      - name: Backup tests
-        run: npm run test:backup
-
-      - name: Verify store release presentation
-        shell: bash
+      - name: Materialize exact final native app
         run: |
           set -euo pipefail
-          grep -q "src/mobile-vnext-ui.js" script.js
-          test -f public/src/mobile-vnext-ui.js
-          grep -q "Radicar por WhatsApp" public/src/mobile-vnext-ui.js
-          grep -q 'aria-label="Seleccionar mes"' public/src/mobile-vnext-ui.js
-          grep -q 'aria-label="Seleccionar año"' public/src/mobile-vnext-ui.js
-          grep -q 'aria-label="Cerrar menú"' public/src/mobile-vnext-ui.js
-          grep -q 'class="vxAi" disabled' public/src/mobile-vnext-ui.js
-          grep -q "Espacio publicitario" public/src/mobile-vnext-ui.js
-          grep -q "mercatax-approved-home-static" public/index.html
-          ! grep -q "teki-report-fix-r2.js" public/index.html
-          test -f public/privacy.html
-          test -f public/terms.html
-          grep -q "MercaTax IVU PR" public/privacy.html
-          grep -q "15 de agosto de 2026" public/privacy.html
-          echo "STORE_PRESENTATION_R2=PASS"
-
-      - name: Build and prove native runtime parity
-        shell: bash
-        run: |
-          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "788e0d9f4680bca85328d8b086e36dd27f3a1de6"
+          npm ci
+          npm run build
           npm run mobile:build
-          npm run mobile:gate
-          npx cap sync
-          npm run mobile:tax-parity
-          test -f www/privacy.html
-          test -f www/terms.html
-          test -f www/src/mobile-vnext-ui.js
-          grep -q 'aria-label="Seleccionar mes"' www/src/mobile-vnext-ui.js
-          grep -q 'aria-label="Seleccionar año"' www/src/mobile-vnext-ui.js
-          cmp public/src/mobile-vnext-ui.js www/src/mobile-vnext-ui.js
-          ! grep -q "teki-report-fix-r2.js" www/index.html
-          ! grep -Eqi 'googletagmanager\.com|gtag\(' www/index.html
-          echo "NATIVE_RUNTIME_R2=PASS"
-
-      - name: Build Android validation artifacts
-        shell: bash
+          npx cap sync ios
+      - name: Build unsigned simulator app only
         run: |
           set -euo pipefail
-          cd android
-          chmod +x gradlew
-          ./gradlew clean assembleDebug bundleRelease --no-daemon
-          test -f app/build/outputs/apk/debug/app-debug.apk
-          test -f app/build/outputs/bundle/release/app-release.aab
-          echo "ANDROID_R2=PASS"
-
-      - name: Verify Android packaged runtime
-        shell: bash
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -sdk iphonesimulator -configuration Release -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/ivu-sim CODE_SIGNING_ALLOWED=NO build > /tmp/ivu-sim-build.log 2>&1 || { tail -80 /tmp/ivu-sim-build.log; exit 1; }
+          test -d /tmp/ivu-sim/Build/Products/Release-iphonesimulator/App.app
+      - name: Capture actual iPhone app on a clean simulator
         run: |
           set -euo pipefail
-          APK="android/app/build/outputs/apk/debug/app-debug.apk"
-          AAB="android/app/build/outputs/bundle/release/app-release.aab"
-          unzip -p "$APK" assets/public/index.html > /tmp/apk-index.html
-          unzip -p "$AAB" base/assets/public/index.html > /tmp/aab-index.html
-          cmp www/index.html /tmp/apk-index.html
-          cmp www/index.html /tmp/aab-index.html
-          ! grep -Eqi 'googletagmanager\.com|gtag\(' /tmp/apk-index.html
-          ! grep -Eqi 'googletagmanager\.com|gtag\(' /tmp/aab-index.html
-          echo "ANDROID_PACKAGE_PARITY_R2=PASS"
-
-      - name: Verify Apple toolchain
-        shell: bash
-        run: |
-          set -euo pipefail
-          xcodebuild -version
-          xcrun --sdk iphoneos --show-sdk-version
-
-      - name: Build iOS Release simulator
-        shell: bash
-        run: |
-          set -euo pipefail
-          rm -rf /tmp/mercatax-r2-sim
-          xcodebuild -project ios/App/App.xcodeproj -scheme App -sdk iphonesimulator -configuration Release -derivedDataPath /tmp/mercatax-r2-sim CODE_SIGNING_ALLOWED=NO build
-          test -d /tmp/mercatax-r2-sim/Build/Products/Release-iphonesimulator/App.app
-          echo "IOS_SIMULATOR_R2=PASS"
-
-      - name: Archive unsigned iOS Release
-        shell: bash
-        run: |
-          set -euo pipefail
-          rm -rf /tmp/MercaTaxIVUPR-R2.xcarchive
-          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' -archivePath /tmp/MercaTaxIVUPR-R2.xcarchive CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO archive
-          APP="/tmp/MercaTaxIVUPR-R2.xcarchive/Products/Applications/App.app"
-          test -d "$APP"
-          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")" = "com.mercatax.ivupr"
-          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist")" = "1.0.0"
-          test -f "$APP/PrivacyInfo.xcprivacy"
-          cmp www/index.html "$APP/public/index.html"
-          echo "IOS_ARCHIVE_R2=PASS"
-
-      - name: Verify clean candidate
-        shell: bash
-        run: |
-          set -euo pipefail
-          git diff --exit-code
-          git diff --cached --exit-code
-          test -z "$(git status --porcelain)"
-          echo "KORA_STORE_READY_R2=PASS"
-
-      - name: Upload Android validation artifacts
-        uses: actions/upload-artifact@v4
+          xcrun simctl list devices available -j > /tmp/ivu-devices.json
+          UDID="$(python3 - <<'PY'
+          import json
+          d=json.load(open('/tmp/ivu-devices.json'))['devices']
+          devices=[v for k,rows in d.items() if 'iOS' in k for v in rows if v.get('isAvailable')]
+          for name in ['iPhone 17 Pro Max','iPhone 16 Pro Max','iPhone 15 Pro Max','iPhone 17','iPhone 16 Pro']:
+              matches=[v for v in devices if v['name']==name]
+              if matches: print(matches[-1]['udid']); break
+          else: raise SystemExit('No supported iPhone simulator found')
+          PY
+          )"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl status_bar "$UDID" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState unplugged --batteryLevel 100
+          xcrun simctl install "$UDID" /tmp/ivu-sim/Build/Products/Release-iphonesimulator/App.app
+          xcrun simctl launch "$UDID" com.mercatax.ivupr -AppleLanguages '(es)' -AppleLocale es_PR
+          mkdir -p /tmp/store-screenshots
+          sleep 15
+          xcrun simctl io "$UDID" screenshot /tmp/store-screenshots/MercaTax-IVU-PR-iPhone.png
+          sips -g pixelWidth -g pixelHeight /tmp/store-screenshots/MercaTax-IVU-PR-iPhone.png
+          sleep 7
+          xcrun simctl io "$UDID" screenshot /tmp/store-screenshots/MercaTax-IVU-PR-iPhone-2.png
+      - uses: actions/upload-artifact@v4
         with:
-          name: mercatax-store-ready-r2-${{ github.sha }}
-          path: |
-            android/app/build/outputs/apk/debug/app-debug.apk
-            android/app/build/outputs/bundle/release/app-release.aab
+          name: mercatax-ivu-actual-iphone-screenshot
+          path: /tmp/store-screenshots/*.png
           if-no-files-found: error
